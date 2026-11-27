@@ -26,6 +26,10 @@ export OPENCLAW_GATEWAY_HOST="${OPENCLAW_GATEWAY_HOST:-0.0.0.0}"
 
 mkdir -p "${STATE_DIR}" 2>/dev/null || true
 
+# OpenClaw refuses a group/world-writable temp root, but Render mounts disks
+# 0777. Tighten the state dir before the Gateway inspects it.
+chmod 0700 "${STATE_DIR}" 2>/dev/null || echo "[render-tools] warning: could not chmod ${STATE_DIR}" >&2
+
 # --- 2. First-boot onboarding ---------------------------------------------
 CONFIG="${STATE_DIR}/openclaw.json"
 if [ ! -f "${CONFIG}" ] && [ "${OPENCLAW_SKIP_ONBOARD:-0}" != "1" ]; then
