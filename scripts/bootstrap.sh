@@ -24,6 +24,10 @@ if [ -z "${OPENCLAW_GATEWAY_PORT:-}" ] && [ -n "${PORT:-}" ]; then
 fi
 export OPENCLAW_GATEWAY_HOST="${OPENCLAW_GATEWAY_HOST:-0.0.0.0}"
 
+# The external HTTPS origin the Control UI is served from. Required for the
+# WebSocket origin check; bare origin, no path or trailing slash.
+export OPENCLAW_PUBLIC_ORIGIN="${OPENCLAW_PUBLIC_ORIGIN:-https://openclaw-mw2a.onrender.com}"
+
 mkdir -p "${STATE_DIR}" 2>/dev/null || true
 
 # OpenClaw refuses a group/world-writable temp root, but Render mounts disks
@@ -61,8 +65,12 @@ fi
 # your deployment's proxy range differs.
 if [ -f "${CONFIG}" ]; then
   node /app/openclaw.mjs config set --batch-json \
-    '[{"path":"gateway.mode","value":"local"},{"path":"gateway.bind","value":"lan"},{"path":"gateway.trustedProxies","value":["10.0.0.0/8"]}]' \
-    >/dev/null 2>&1 || echo "[render-tools] warning: could not apply gateway bind/proxy settings" >&2
+    "[{\"path\":\"gateway.mode\",\"value\":\"local\"},{\"path\":\"gateway.bind\",\"value\":\"lan\"},{\"path\":\"gateway.trustedProxies\",\"value\":[\"10.0.0.0/8\"]},{\"path\":\"gateway.publicOrigin\",\"value\":\"${OPENCLAW_PUBLIC_ORIGIN}\"}]" \
+    >/dev/null 2>&1 || echo "[render-tools] warning: could not apply gateway bind/proxy/origin settings" >&2
+  # An explicit allowedOrigins list REPLACES the public-origin default. When the
+  # Control UI is served from publicOrigin, the list must stay unset or the
+  # WebSocket handshake fails with failureCause=origin-mismatch.
+  node /app/openclaw.mjs config unset gateway.controlUi.allowedOrigins >/dev/null 2>&1 || true
 fi
 
 # --- 3. Run ---------------------------------------------------------------
