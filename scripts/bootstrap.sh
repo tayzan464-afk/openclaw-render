@@ -48,11 +48,21 @@ elif [ -f "${CONFIG}" ]; then
   echo "[render-tools] config present; skipping onboarding"
 fi
 
-# Bind LAN so the platform load balancer can reach the listener.
+# Bind LAN so the platform load balancer can reach the listener, and trust the
+# load balancer's private source range so it can supply X-Forwarded-For.
+#
+# Render's edge proxies reach the instance from 10.0.0.0/8 addresses (observed
+# 10.194.x, 10.195.x, 10.197.x, 10.199.x). Without this entry OpenClaw treats
+# the forwarded headers as unattributable and rejects Gateway-authenticated
+# routes with proxy_attribution_required.
+#
+# Auth stays "token" and no identity header is trusted, so this range can
+# forward a client address; it cannot impersonate a user. Narrow this entry if
+# your deployment's proxy range differs.
 if [ -f "${CONFIG}" ]; then
   node /app/openclaw.mjs config set --batch-json \
-    '[{"path":"gateway.mode","value":"local"},{"path":"gateway.bind","value":"lan"}]' \
-    >/dev/null 2>&1 || echo "[render-tools] warning: could not apply bind=lan" >&2
+    '[{"path":"gateway.mode","value":"local"},{"path":"gateway.bind","value":"lan"},{"path":"gateway.trustedProxies","value":["10.0.0.0/8"]}]' \
+    >/dev/null 2>&1 || echo "[render-tools] warning: could not apply gateway bind/proxy settings" >&2
 fi
 
 # --- 3. Run ---------------------------------------------------------------
