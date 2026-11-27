@@ -1,0 +1,34 @@
+# OpenClaw Gateway on Render.
+#
+# Single Docker web service running the official OpenClaw image plus a thin
+# bootstrap wrapper. State lives on a persistent disk so configuration and
+# sessions survive redeploys.
+#
+# Port: derived from Render's injected $PORT in scripts/bootstrap.sh.
+# Never hardcode OPENCLAW_GATEWAY_PORT here; a literal value overrides the
+# derivation and Render then reports "No open ports detected".
+
+services:
+  - type: web
+    name: openclaw
+    runtime: docker
+    region: oregon
+    plan: 4c-16g
+    dockerfilePath: ./Dockerfile
+    autoDeployTrigger: off
+    healthCheckPath: /healthz
+
+    disk:
+      name: openclaw-data
+      mountPath: /app/.openclaw
+      sizeGB: 50
+
+    envVars:
+      - key: OPENCLAW_STATE_DIR
+        value: /app/.openclaw
+      - key: OPENCLAW_GATEWAY_HOST
+        value: 0.0.0.0
+      - key: OPENCLAW_GATEWAY_TOKEN
+        sync: false
+      - key: OPENCLAW_AUTH_CHOICE
+        value: skip
